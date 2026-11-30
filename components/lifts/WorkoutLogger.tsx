@@ -70,11 +70,13 @@ export default function WorkoutLogger({ workoutKey }: { workoutKey: string }) {
     if (loading || cfgLoading) return;
 
     const exercises: DraftExercise[] = template.exercises.map((te) => {
-      const prev = lastExercise(sessionsDesc, te.name);
+      const last = lastExercise(sessionsDesc, te.name);
+      // A swapped-in lift starts from its set starting weight, not old history.
+      const prev = te.start && (!last || last.date < te.start.since) ? null : last;
       const prevSets = prev?.ex.sets;
       const count = prevSets?.length || te.sets;
       const sets: DraftSet[] = Array.from({ length: count }, (_, i) => {
-        const ps = prevSets?.[i] ?? (prev ? prev.ex.best : null);
+        const ps = prevSets?.[i] ?? (prev ? prev.ex.best : te.start ?? null);
         return {
           weight: ps && ps.weight ? String(ps.weight) : "",
           reps: ps && ps.reps ? String(ps.reps) : "",

@@ -11,6 +11,9 @@ export interface TemplateExercise {
   targetReps: string; // shown as a hint, e.g. "8-10"
   bodyweight: boolean; // weight defaults to 0 and best is shown as reps
   rest?: string; // rest between sets, e.g. "2 min"
+  // Prefill for a newly swapped-in lift: used instead of older history until a
+  // session on or after `since` logs this exercise.
+  start?: { weight: number; reps: number; since: string };
 }
 
 export interface WorkoutTemplate {
@@ -29,7 +32,14 @@ const A: WorkoutTemplate = {
     { name: "Leg Press", sets: 3, targetReps: "6-10", bodyweight: false, rest: MAIN },
     { name: "Chest Press (Machine)", sets: 3, targetReps: "6-10", bodyweight: false, rest: MAIN },
     { name: "Hammer Strength Row", sets: 3, targetReps: "8-12", bodyweight: false, rest: MAIN },
-    { name: "Prone Leg Curl", sets: 3, targetReps: "10-15", bodyweight: false, rest: ACC },
+    {
+      name: "Seated Leg Curl (Machine)",
+      sets: 3,
+      targetReps: "10-15",
+      bodyweight: false,
+      rest: ACC,
+      start: { weight: 95, reps: 10, since: "2026-11-30" },
+    },
     { name: "Lateral Raise (Machine)", sets: 3, targetReps: "12-15", bodyweight: false, rest: ACC },
     { name: "Life Fitness Ab Machine", sets: 3, targetReps: "10-15", bodyweight: false, rest: ACC },
   ],
@@ -71,6 +81,7 @@ export const TEMPLATES: WorkoutTemplate[] = [A, B, C];
 // after that, retire/un-retire is saved per-user in Firestore (see useWorkouts).
 // Holds the pre-cut barbell program so any of it is one tap from coming back.
 export const RETIRED_DEFAULTS: TemplateExercise[] = [
+  { name: "Prone Leg Curl", sets: 3, targetReps: "10-15", bodyweight: false, rest: ACC },
   { name: "Bench Press (Barbell)", sets: 3, targetReps: "3-5 top, 8 back-off", bodyweight: false },
   { name: "Romanian Deadlift (Barbell)", sets: 3, targetReps: "8-10", bodyweight: false },
   { name: "Pull Up", sets: 3, targetReps: "8-10", bodyweight: true },
