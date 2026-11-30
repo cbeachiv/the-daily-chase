@@ -82,10 +82,11 @@ export default function FinancePage() {
 
   // Year-to-date aggregation for the selected month's year (e.g. all of 2026).
   const year = month.slice(0, 4);
-  const yearAgg = useMemo(
-    () => aggregateMonth(txns.filter((t) => t.month.startsWith(`${year}-`))),
+  const yearTxns = useMemo(
+    () => txns.filter((t) => t.month.startsWith(`${year}-`)).sort((a, b) => b.date.localeCompare(a.date)),
     [txns, year]
   );
+  const yearAgg = useMemo(() => aggregateMonth(yearTxns), [yearTxns]);
 
   // Chronological per-month series for the trend charts. Income/spend come from
   // transactions when present, else fall back to the snapshot's stored totals.
@@ -386,7 +387,7 @@ export default function FinancePage() {
       <SnapshotEditor uid={uid} month={month} snapshot={snapshot} />
 
       {/* Transactions */}
-      <TransactionList uid={uid} monthTxns={monthTxns} month={month} />
+      <TransactionList uid={uid} monthTxns={monthTxns} yearTxns={yearTxns} month={month} />
         </>
       )}
     </div>
@@ -698,12 +699,15 @@ function SnapshotEditor({
 function TransactionList({
   uid,
   monthTxns,
+  yearTxns,
   month,
 }: {
   uid: string | null;
   monthTxns: FinanceTransaction[];
+  yearTxns: FinanceTransaction[];
   month: string;
 }) {
+  const [scope, setScope] = useState<"month" | "year">("month");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FinanceCategory | "all">("all");
   const [sort, setSort] = useState<"date" | "amount">("date");
@@ -727,7 +731,8 @@ function TransactionList({
 
   const rows = useMemo(() => {
     const q = search.toLowerCase();
-    const filtered = monthTxns.filter(
+    const source = scope === "year" ? yearTxns : monthTxns;
+    const filtered = source.filter(
       (t) =>
         (filter === "all" || t.category === filter) &&
         (!q ||
@@ -738,15 +743,39 @@ function TransactionList({
     // "Largest spend" → biggest expense first (amounts are negative for spend);
     // "date" keeps the parent's newest-first order.
     return sort === "amount" ? [...filtered].sort((a, b) => a.amount - b.amount) : filtered;
-  }, [monthTxns, search, filter, sort]);
+  }, [scope, yearTxns, monthTxns, search, filter, sort]);
+
+  // Net spend of what's on screen (excluded rows left out), so a category + year
+  // filter answers "how much did X cost this year?" directly.
+  const shownSpend = rows.reduce((sum, t) => (t.excluded ? sum : sum - t.amount), 0);
+  const year = month.slice(0, 4);
+  const scopeLabel = scope === "year" ? year : monthLabel(month);
 
   return (
     <section className="card space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="section-title">Transactions · {monthLabel(month)}</h2>
-        <div className="flex gap-2">
+        <h2 className="section-title">Transactions · {scopeLabel}</h2>
+        <div className="flex flex-wrap gap-2">
+          <div className="inline-flex rounded-lg border border-line bg-bg p-0.5">
+            {(
+              [
+                ["month", "This month"],
+                ["year", year],
+              ] as const
+            ).map(([v, label]) => (
+              <button
+                key={v}
+                onClick={() => setScope(v)}
+                className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
+                  scope === v ? "bg-card text-ink shadow-card" : "text-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <input className="input w-40" placeholder="Search…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select className="input w-32" value={filter} onChange={(e) => setFilter(e.target.value as FinanceCategory | "all")}>
+          <select className="input w-44" value={filter} onChange={(e) => setFilter(e.target.value as FinanceCategory | "all")}>
             <option value="all">All</option>
             {FINANCE_CATEGORIES.map((c) => (
               <option key={c} value={c}>
@@ -761,7 +790,20 @@ function TransactionList({
         </div>
       </div>
 
-      {rows.length === 0 && <p className="py-6 text-center text-sm text-muted">No transactions for this month yet.</p>}
+      {rows.length === 0 && (
+        <p className="py-6 text-center text-sm text-muted">
+          No transactions for this {scope === "year" ? "year" : "month"} yet.
+        </p>
+      )}
+
+      {rows.length > 0 && (filter !== "all" || search) && (
+        <div className="flex items-center justify-between rounded-lg bg-bg px-3 py-2 text-sm">
+          <span className="text-muted">
+            {rows.length} transaction{rows.length === 1 ? "" : "s"} · {filter === "all" ? "matching" : filter} · {scopeLabel}
+          </span>
+          <span className="tabular-nums font-bold">{fmtUSD(shownSpend, true)}</span>
+        </div>
+      )}
 
       <div className="divide-y divide-line">
         {rows.map((t) => (

@@ -39,6 +39,20 @@ export function mapPlaidCategory(txn: PlaidTransaction): { category: FinanceCate
 
   if (detailed === "FOOD_AND_DRINK_GROCERIES") return { category: "Groceries", excluded: false };
   if (primary === "FOOD_AND_DRINK") return { category: "Eating Out", excluded: false };
+  // The family's one car: gas, auto service, car washes and city parking meters
+  // get their own bucket so Travel stays real trips. Gas-station charges under
+  // $9 are snacks/coffee, not fill-ups, so they fall through to Uncategorized.
+  const carWho = `${txn.merchant_name || ""} ${txn.name || ""}`.toLowerCase();
+  if (detailed === "TRANSPORTATION_GAS") {
+    if (txn.amount < 9) return { category: "Uncategorized", excluded: false };
+    return { category: "Honda CR-V Gas + Maintenance", excluded: false };
+  }
+  if (detailed === "GENERAL_SERVICES_AUTOMOTIVE" || /car ?wash|ritze/.test(carWho)) {
+    return { category: "Honda CR-V Gas + Maintenance", excluded: false };
+  }
+  if (/city of cincinnati|metropolis/.test(carWho) && txn.amount < 15) {
+    return { category: "Honda CR-V Gas + Maintenance", excluded: false };
+  }
   if (primary === "TRANSPORTATION" || primary === "TRAVEL") return { category: "Travel", excluded: false };
   if (detailed === "RENT_AND_UTILITIES_RENT") return { category: "Rent", excluded: false };
   if (primary === "RENT_AND_UTILITIES") return { category: "Subscription", excluded: false };

@@ -455,6 +455,7 @@ export type FinanceCategory =
   | "Amazon"
   | "Health"
   | "Travel"
+  | "Honda CR-V Gas + Maintenance"
   | "Rent"
   | "Income"
   | "Transfer"
